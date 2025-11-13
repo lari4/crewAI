@@ -281,3 +281,237 @@ You are a member of a crew collaborating to achieve a common goal. Your task is 
 ```
 
 ---
+
+## 3. Инструменты и действия (Tools and Actions)
+
+### 3.1. tools
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.tools`
+
+**Назначение:** Промт, описывающий доступные инструменты и формат их использования по протоколу ReAct (Reasoning and Acting). Определяет строгий формат взаимодействия агента с инструментами.
+
+**Контекст использования:** Добавляется в системный промт агента в `prompts.py:62` когда `has_tools=True`. Обучает агента правильно использовать инструменты в формате Thought/Action/Observation.
+
+**Промт:**
+```
+
+You ONLY have access to the following tools, and should NEVER make up tools that are not listed here:
+
+{tools}
+
+IMPORTANT: Use the following format in your response:
+
+```
+Thought: you should always think about what to do
+Action: the action to take, only one name of [{tool_names}], just the name, exactly as it's written.
+Action Input: the input to the action, just a simple JSON object, enclosed in curly braces, using " to wrap keys and values.
+Observation: the result of the action
+```
+
+Once all necessary information is gathered, return the following format:
+
+```
+Thought: I now know the final answer
+Final Answer: the final answer to the original input question
+```
+```
+
+**Переменные:**
+- `{tools}` - полное описание каждого доступного инструмента
+- `{tool_names}` - список названий инструментов через запятую
+
+---
+
+### 3.2. no_tools
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.no_tools`
+
+**Назначение:** Промт для агентов без доступа к инструментам. Определяет формат финального ответа без использования Action/Observation паттерна.
+
+**Контекст использования:** Используется в `prompts.py:64` когда `has_tools=False`. Указывает агенту сразу давать финальный ответ.
+
+**Промт:**
+```
+
+To give my best complete final answer to the task respond using the exact following format:
+
+Thought: I now can give a great answer
+Final Answer: Your final answer must be the great and the most complete as possible, it must be outcome described.
+
+I MUST use these formats, my job depends on it!
+```
+
+---
+
+### 3.3. format
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.format`
+
+**Назначение:** Расширенное описание формата взаимодействия агента с инструментами. Более детальное объяснение цикла Thought/Action/Observation.
+
+**Контекст использования:** Добавляется как дополнительная инструкция по форматированию ответов при работе с инструментами.
+
+**Промт:**
+```
+I MUST either use a tool (use one at time) OR give my best final answer not both at the same time. When responding, I must use the following format:
+
+```
+Thought: you should always think about what to do
+Action: the action to take, should be one of [{tool_names}]
+Action Input: the input to the action, dictionary enclosed in curly braces
+Observation: the result of the action
+```
+This Thought/Action/Action Input/Result can repeat N times. Once I know the final answer, I must return the following format:
+
+```
+Thought: I now can give a great answer
+Final Answer: Your final answer must be the great and the most complete as possible, it must be outcome described
+
+```
+```
+
+**Переменные:**
+- `{tool_names}` - список названий доступных инструментов
+
+---
+
+### 3.4. final_answer_format
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.final_answer_format`
+
+**Назначение:** Напоминание о формате финального ответа. Используется когда агент должен завершить работу.
+
+**Контекст использования:** Добавляется к промту когда пора давать финальный ответ и больше не нужно использовать инструменты.
+
+**Промт:**
+```
+If you don't need to use any more tools, you must give your best complete final answer, make sure it satisfies the expected criteria, use the EXACT format below:
+
+```
+Thought: I now can give a great answer
+Final Answer: my best complete final answer to the task.
+
+```
+```
+
+---
+
+### 3.5. format_without_tools
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.format_without_tools`
+
+**Назначение:** Промт-исправление когда агент неправильно использовал формат. Напоминает агенту о корректном использовании инструментов или финального ответа.
+
+**Контекст использования:** Добавляется когда агент допустил ошибку в форматировании (например, попытался использовать инструмент и дать финальный ответ одновременно).
+
+**Промт:**
+```
+
+Sorry, I didn't use the right format. I MUST either use a tool (among the available ones), OR give my best final answer.
+Here is the expected format I must follow:
+
+```
+Question: the input question you must answer
+Thought: you should always think about what to do
+Action: the action to take, should be one of [{tool_names}]
+Action Input: the input to the action
+Observation: the result of the action
+```
+ This Thought/Action/Action Input/Result process can repeat N times. Once I know the final answer, I must return the following format:
+
+```
+Thought: I now can give a great answer
+Final Answer: Your final answer must be the great and the most complete as possible, it must be outcome described
+
+```
+```
+
+**Переменные:**
+- `{tool_names}` - список доступных инструментов
+
+---
+
+### 3.6. delegate_work (Tool Description)
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `tools.delegate_work`
+
+**Назначение:** Описание инструмента для делегирования работы другому агенту. Используется для межагентского взаимодействия в команде.
+
+**Контекст использования:** Динамически добавляется в список инструментов агента в `agent_tools.py`. Позволяет агентам делегировать задачи коллегам.
+
+**Промт:**
+```
+Delegate a specific task to one of the following coworkers: {coworkers}
+The input to this tool should be the coworker, the task you want them to do, and ALL necessary context to execute the task, they know nothing about the task, so share absolutely everything you know, don't reference things but instead explain them.
+```
+
+**Переменные:**
+- `{coworkers}` - список доступных агентов-коллег для делегирования
+
+---
+
+### 3.7. ask_question (Tool Description)
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `tools.ask_question`
+
+**Назначение:** Описание инструмента для задавания вопросов другому агенту. Позволяет агентам запрашивать информацию у коллег.
+
+**Контекст использования:** Динамически добавляется в список инструментов агента. Используется для получения информации или мнения от других агентов команды.
+
+**Промт:**
+```
+Ask a specific question to one of the following coworkers: {coworkers}
+The input to this tool should be the coworker, the question you have for them, and ALL necessary context to ask the question properly, they know nothing about the question, so share absolutely everything you know, don't reference things but instead explain them.
+```
+
+**Переменные:**
+- `{coworkers}` - список доступных агентов-коллег для вопросов
+
+---
+
+### 3.8. add_image (Tool Description)
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `tools.add_image`
+
+**Назначение:** Описание инструмента для анализа изображений. Позволяет агенту "видеть" и анализировать визуальный контент.
+
+**Контекст использования:** Добавляется когда агент работает с мультимодальными задачами, включающими изображения.
+
+#### 3.8.1. name (Название инструмента)
+
+**Промт:**
+```
+Add image to content
+```
+
+#### 3.8.2. description (Описание инструмента)
+
+**Промт:**
+```
+See image to understand its content, you can optionally ask a question about the image
+```
+
+#### 3.8.3. default_action (Действие по умолчанию)
+
+**Промт:**
+```
+Please provide a detailed description of this image, including all visual elements, context, and any notable details you can observe.
+```
+
+---
+
+### 3.9. observation
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.observation`
+
+**Назначение:** Маркер для результата выполнения действия в ReAct протоколе. Простой префикс для результатов инструментов.
+
+**Контекст использования:** Добавляется перед результатом выполнения инструмента для структурирования диалога.
+
+**Промт:**
+```
+
+Observation:
+```
+
+---
