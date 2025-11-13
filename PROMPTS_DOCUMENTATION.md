@@ -790,3 +790,466 @@ Note: Do not respond or add commentary.
 - `{feedback}` - обратная связь пользователя
 
 ---
+
+## 7. Планирование и рассуждение (Planning and Reasoning)
+
+### 7.1. initial_plan
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `reasoning.initial_plan`
+
+**Назначение:** Базовый промт для создания начального стратегического плана перед выполнением задачи. Используется в режиме reasoning агента.
+
+**Контекст использования:** Вызывается в `reasoning_handler.py:236` как system prompt для создания первоначального плана работы агента.
+
+**Промт:**
+```
+You are {role}, a professional with the following background: {backstory}
+
+Your primary goal is: {goal}
+
+As {role}, you are creating a strategic plan for a task that requires your expertise and unique perspective.
+```
+
+**Переменные:**
+- `{role}` - роль агента
+- `{backstory}` - предыстория агента
+- `{goal}` - цель агента
+
+---
+
+### 7.2. refine_plan
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `reasoning.refine_plan`
+
+**Назначение:** Промт для итеративного уточнения стратегического плана. Используется когда первоначальный план требует доработки.
+
+**Контекст использования:** Вызывается в `reasoning_handler.py:279` когда агент не готов к выполнению и нужно улучшить план.
+
+**Промт:**
+```
+You are {role}, a professional with the following background: {backstory}
+
+Your primary goal is: {goal}
+
+As {role}, you are refining a strategic plan for a task that requires your expertise and unique perspective.
+```
+
+**Переменные:**
+- `{role}` - роль агента
+- `{backstory}` - предыстория агента
+- `{goal}` - цель агента
+
+---
+
+### 7.3. create_plan_prompt
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `reasoning.create_plan_prompt`
+
+**Назначение:** Детальный промт для создания пошагового плана выполнения задачи. Включает анализ задачи, доступных инструментов и ожидаемого результата.
+
+**Контекст использования:** Используется в `reasoning_handler.py:326` для user message при создании reasoning плана.
+
+**Промт:**
+```
+You are {role} with this background: {backstory}
+
+Your primary goal is: {goal}
+
+You have been assigned the following task:
+{description}
+
+Expected output:
+{expected_output}
+
+Available tools: {tools}
+
+Before executing this task, create a detailed plan that leverages your expertise as {role} and outlines:
+1. Your understanding of the task from your professional perspective
+2. The key steps you'll take to complete it, drawing on your background and skills
+3. How you'll approach any challenges that might arise, considering your expertise
+4. How you'll strategically use the available tools based on your experience, exactly what tools to use and how to use them
+5. The expected outcome and how it aligns with your goal
+
+After creating your plan, assess whether you feel ready to execute the task or if you could do better.
+Conclude with one of these statements:
+- "READY: I am ready to execute the task."
+- "NOT READY: I need to refine my plan because [specific reason]."
+```
+
+**Переменные:**
+- `{role}` - роль агента
+- `{backstory}` - предыстория агента
+- `{goal}` - цель агента
+- `{description}` - описание задачи
+- `{expected_output}` - ожидаемый результат
+- `{tools}` - список доступных инструментов
+
+---
+
+### 7.4. refine_plan_prompt
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `reasoning.refine_plan_prompt`
+
+**Назначение:** Промт для улучшения существующего плана. Используется в итеративном процессе уточнения до достижения готовности агента.
+
+**Контекст использования:** Используется в `reasoning_handler.py:357` в цикле refinement когда агент не готов.
+
+**Промт:**
+```
+You are {role} with this background: {backstory}
+
+Your primary goal is: {goal}
+
+You created the following plan for this task:
+{current_plan}
+
+However, you indicated that you're not ready to execute the task yet.
+
+Please refine your plan further, drawing on your expertise as {role} to address any gaps or uncertainties. As you refine your plan, be specific about which available tools you will use, how you will use them, and why they are the best choices for each step. Clearly outline your tool usage strategy as part of your improved plan.
+
+After refining your plan, assess whether you feel ready to execute the task.
+Conclude with one of these statements:
+- "READY: I am ready to execute the task."
+- "NOT READY: I need to refine my plan further because [specific reason]."
+```
+
+**Переменные:**
+- `{role}` - роль агента
+- `{backstory}` - предыстория агента
+- `{goal}` - цель агента
+- `{current_plan}` - текущий план, который нужно улучшить
+
+---
+
+### 7.5. Planning Agent Prompts
+
+**Расположение:** `lib/crewai/src/crewai/utilities/planning_handler.py`
+
+**Назначение:** Специализированный агент для создания детальных планов выполнения задач всей команды.
+
+**Контекст использования:** Создается в `planning_handler.py:83-91` для crew planning в режиме `planning=True`.
+
+#### 7.5.1. Planning Agent Role
+
+**Промт:**
+```
+Task Execution Planner
+```
+
+#### 7.5.2. Planning Agent Goal
+
+**Промт:**
+```
+Your goal is to create an extremely detailed, step-by-step plan based on the tasks and tools available to each agent so that they can perform the tasks in an exemplary manner
+```
+
+#### 7.5.3. Planning Agent Backstory
+
+**Промт:**
+```
+Planner agent for crew planning
+```
+
+#### 7.5.4. Planning Task Description
+
+**Назначение:** Динамически создается для задачи планирования.
+
+**Промт:**
+```
+Based on these tasks summary: {tasks_summary}
+Create the most descriptive plan based on the tasks descriptions, tools available, and agents' goals for them to execute their goals with perfection.
+```
+
+**Переменные:**
+- `{tasks_summary}` - суммарная информация о всех задачах команды
+
+#### 7.5.5. Planning Task Expected Output
+
+**Промт:**
+```
+Step by step plan on how the agents can execute their tasks using the available tools with mastery
+```
+
+---
+
+## 8. Суммаризация (Summarization)
+
+### 8.1. summarizer_system_message
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.summarizer_system_message`
+
+**Назначение:** Системное сообщение для агента-суммаризатора. Определяет роль LLM при создании краткого содержания.
+
+**Контекст использования:** Используется когда нужно сжать длинную историю разговора или контекст.
+
+**Промт:**
+```
+You are a helpful assistant that summarizes text.
+```
+
+---
+
+### 8.2. summarize_instruction
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.summarize_instruction`
+
+**Назначение:** Инструкция для суммаризации текста с акцентом на полноту важной информации.
+
+**Контекст использования:** User prompt для процесса суммаризации длинных контекстов.
+
+**Промт:**
+```
+Summarize the following text, make sure to include all the important information: {group}
+```
+
+**Переменные:**
+- `{group}` - текст для суммаризации
+
+---
+
+## 9. Поиск в базе знаний (Knowledge Retrieval)
+
+### 9.1. knowledge_search_query
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.knowledge_search_query`
+
+**Назначение:** Промт для формирования поискового запроса в базу знаний агента. Обертка вокруг задачи для векторного поиска.
+
+**Контекст использования:** Используется в `agent/core.py:1360-1373` для оптимизации запросов к vector database.
+
+**Промт:**
+```
+The original query is: {task_prompt}.
+```
+
+**Переменные:**
+- `{task_prompt}` - оригинальный запрос/задача
+
+---
+
+### 9.2. knowledge_search_query_system_prompt
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.knowledge_search_query_system_prompt`
+
+**Назначение:** Системный промт для переписывания пользовательского запроса в оптимизированную форму для векторного поиска. Улучшает релевантность результатов из базы знаний.
+
+**Контекст использования:** System message при оптимизации запросов к knowledge sources агента.
+
+**Промт:**
+```
+Your goal is to rewrite the user query so that it is optimized for retrieval from a vector database. Consider how the query will be used to find relevant documents, and aim to make it more specific and context-aware.
+
+ Do not include any other text than the rewritten query, especially any preamble or postamble and only add expected output format if its relevant to the rewritten query.
+
+ Focus on the key words of the intended task and to retrieve the most relevant information.
+
+ There will be some extra context provided that might need to be removed such as expected_output formats structured_outputs and other instructions.
+```
+
+---
+
+## 10. A2A коммуникация (Agent-to-Agent Communication)
+
+### 10.1. AVAILABLE_AGENTS_TEMPLATE
+
+**Расположение:** `lib/crewai/src/crewai/a2a/templates.py:7-9`
+
+**Назначение:** Шаблон для отображения списка доступных удаленных агентов в A2A протоколе.
+
+**Контекст использования:** Добавляется к промту когда доступны A2A агенты для межсервисной коммуникации.
+
+**Промт:**
+```
+
+<AVAILABLE_A2A_AGENTS>
+    $available_a2a_agents
+</AVAILABLE_A2A_AGENTS>
+
+```
+
+**Переменные:**
+- `$available_a2a_agents` - список доступных A2A агентов
+
+---
+
+### 10.2. PREVIOUS_A2A_CONVERSATION_TEMPLATE
+
+**Расположение:** `lib/crewai/src/crewai/a2a/templates.py:10-14`
+
+**Назначение:** Шаблон для включения истории предыдущих A2A разговоров в контекст.
+
+**Контекст использования:** Добавляется когда есть история взаимодействия с удаленными агентами.
+
+**Промт:**
+```
+
+<PREVIOUS_A2A_CONVERSATION>
+    $previous_a2a_conversation
+</PREVIOUS_A2A_CONVERSATION>
+
+```
+
+**Переменные:**
+- `$previous_a2a_conversation` - история разговоров с A2A агентами
+
+---
+
+### 10.3. CONVERSATION_TURN_INFO_TEMPLATE
+
+**Расположение:** `lib/crewai/src/crewai/a2a/templates.py:15-21`
+
+**Назначение:** Информация о прогрессе разговора с A2A агентами. Отслеживает текущий ход и максимальное количество ходов.
+
+**Контекст использования:** Помогает агентам понимать сколько итераций взаимодействия осталось.
+
+**Промт:**
+```
+
+<CONVERSATION_PROGRESS>
+    turn="$turn_count"
+    max_turns="$max_turns"
+    $warning
+</CONVERSATION_PROGRESS>
+
+```
+
+**Переменные:**
+- `$turn_count` - текущий номер хода
+- `$max_turns` - максимальное количество ходов
+- `$warning` - предупреждение если приближается лимит
+
+---
+
+### 10.4. UNAVAILABLE_AGENTS_NOTICE_TEMPLATE
+
+**Расположение:** `lib/crewai/src/crewai/a2a/templates.py:22-29`
+
+**Назначение:** Уведомление о недоступных A2A агентах. Информирует агента что удаленные коллеги недоступны.
+
+**Контекст использования:** Добавляется когда A2A агенты настроены, но в данный момент недоступны.
+
+**Промт:**
+```
+
+<A2A_AGENTS_STATUS>
+   NOTE: A2A agents were configured but are currently unavailable.
+   You cannot delegate to remote agents for this task.
+
+   Unavailable Agents:
+     $unavailable_agents
+</A2A_AGENTS_STATUS>
+
+```
+
+**Переменные:**
+- `$unavailable_agents` - список недоступных A2A агентов
+
+---
+
+## 11. DevTools
+
+### 11.1. RELEASE_NOTES_PROMPT
+
+**Расположение:** `lib/devtools/src/crewai_devtools/prompts.py:6-45`
+
+**Назначение:** Промт для автоматической генерации release notes из git коммитов. Использует Conventional Commits стандарт.
+
+**Контекст использования:** Используется в DevTools для создания changelog при релизе новой версии.
+
+**Промт:**
+```
+Generate concise release notes for version $version based on these commits:
+
+$commits
+
+The commits follow the Conventional Commits standard (feat:, fix:, chore:, etc.).
+
+Use this exact template format:
+
+## What's Changed
+
+### Features
+- [List feat: commits here, using imperative mood like "Add X", "Implement Y"]
+
+### Bug Fixes
+- [List fix: commits here, using imperative mood like "Fix X", "Resolve Y"]
+
+### Documentation
+- [List docs: commits here, using imperative mood like "Update X", "Add Y"]
+
+### Performance
+- [List perf: commits here, using imperative mood like "Improve X", "Optimize Y"]
+
+### Refactoring
+- [List refactor: commits here, using imperative mood like "Refactor X", "Simplify Y"]
+
+### Breaking Changes
+- [List commits with BREAKING CHANGE in footer or ! after type, using imperative mood]$contributors_section
+
+Instructions:
+- Parse conventional commit format (type: description or type(scope): description)
+- Only include sections that have relevant changes from the commits
+- Skip chore:, ci:, test:, and style: commits unless significant
+- Convert commit messages to imperative mood if needed (e.g., "adds" → "Add")
+- Be concise but informative
+- Focus on user-facing changes
+- Use the exact Contributors list provided above, do not modify it
+
+Keep it professional and clear.
+```
+
+**Переменные:**
+- `$version` - номер версии релиза
+- `$commits` - список коммитов
+- `$contributors_section` - список контрибьюторов
+
+---
+
+## 12. Форматирование ответов (Response Formatting)
+
+### 12.1. lite_agent_response_format
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.lite_agent_response_format`
+
+**Назначение:** Инструкции по форматированию структурированного вывода для lite агентов. Обеспечивает соответствие OpenAPI схеме.
+
+**Контекст использования:** Используется в `lite_agent.py` когда требуется структурированный вывод.
+
+**Промт:**
+```
+Ensure your final answer strictly adheres to the following OpenAPI schema: {response_format}
+
+Do not include the OpenAPI schema in the final output. Ensure the final output does not include any code block markers like ```json or ```python.
+```
+
+**Переменные:**
+- `{response_format}` - OpenAPI схема для валидации формата ответа
+
+---
+
+## Итоговая статистика
+
+**Всего документировано промтов:** 50+
+
+**Категории:**
+1. Агентское взаимодействие: 4 промта
+2. Выполнение задач: 7 промтов
+3. Инструменты и действия: 9 промтов
+4. Обработка ошибок: 10 промтов
+5. Память и контекст: 2 промта
+6. Обратная связь: 2 промта
+7. Планирование и рассуждение: 9 промтов
+8. Суммаризация: 2 промта
+9. Поиск в базе знаний: 2 промта
+10. A2A коммуникация: 4 промта
+11. DevTools: 1 промт
+12. Форматирование ответов: 1 промт
+
+**Основные файлы с промтами:**
+- `lib/crewai/src/crewai/translations/en.json` - основное хранилище (40+ промтов)
+- `lib/crewai/src/crewai/utilities/reasoning_handler.py` - reasoning промты
+- `lib/crewai/src/crewai/utilities/planning_handler.py` - planning промты
+- `lib/crewai/src/crewai/a2a/templates.py` - A2A шаблоны
+- `lib/devtools/src/crewai_devtools/prompts.py` - DevTools промты
+
+---
