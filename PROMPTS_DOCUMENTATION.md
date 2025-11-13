@@ -145,3 +145,139 @@ I MUST use these formats, my job depends on it!
 - `{goal}` - цель агента
 
 ---
+
+## 2. Выполнение задач (Task Execution)
+
+### 2.1. task
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.task`
+
+**Назначение:** Основной промт для начала выполнения задачи. Содержит текущую задачу и призыв к действию для агента.
+
+**Контекст использования:** Добавляется к промту после установки роли агента. Используется в `prompts.py:66` как часть user-промта.
+
+**Промт:**
+```
+
+Current Task: {input}
+
+Begin! This is VERY important to you, use the tools available and give your best Final Answer, your job depends on it!
+
+Thought:
+```
+
+**Переменные:**
+- `{input}` - описание текущей задачи, которую нужно выполнить
+
+---
+
+### 2.2. task_with_context
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.task_with_context`
+
+**Назначение:** Альтернативная версия промта задачи с дополнительным контекстом. Используется когда задача имеет зависимости от других задач или дополнительную информацию.
+
+**Контекст использования:** Подставляется вместо обычного `task` когда у задачи есть `context` или результаты предыдущих задач для учета.
+
+**Промт:**
+```
+{task}
+
+This is the context you're working with:
+{context}
+```
+
+**Переменные:**
+- `{task}` - описание задачи
+- `{context}` - контекст из предыдущих задач или дополнительная информация
+
+---
+
+### 2.3. expected_output
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.expected_output`
+
+**Назначение:** Промт для определения критериев успешного выполнения задачи. Указывает, какой результат ожидается от агента.
+
+**Контекст использования:** Добавляется к промту задачи когда в Task определено поле `expected_output`.
+
+**Промт:**
+```
+
+This is the expected criteria for your final answer: {expected_output}
+you MUST return the actual complete content as the final answer, not a summary.
+```
+
+**Переменные:**
+- `{expected_output}` - описание ожидаемого результата/формата выполнения задачи
+
+---
+
+### 2.4. getting_input
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.getting_input`
+
+**Назначение:** Промт для отображения финального ответа агента. Используется для форматирования вывода финального результата агента.
+
+**Контекст использования:** Оборачивает финальный ответ агента перед его представлением пользователю.
+
+**Промт:**
+```
+This is the agent's final answer: {final_answer}
+
+```
+
+**Переменные:**
+- `{final_answer}` - финальный ответ, который дал агент
+
+---
+
+### 2.5. manager_request
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.manager_request`
+
+**Назначение:** Промт для ответа на запрос от менеджера или другого агента. Указывает агенту отвечать с учетом переданного контекста.
+
+**Контекст использования:** Используется когда агент отвечает на вопрос или делегированную задачу от другого агента (обычно менеджера в иерархическом процессе).
+
+**Промт:**
+```
+Your best answer to your coworker asking you this, accounting for the context shared.
+```
+
+---
+
+### 2.6. formatted_task_instructions
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.formatted_task_instructions`
+
+**Назначение:** Инструкции для форматирования вывода согласно OpenAPI схеме. Используется когда задача требует структурированный вывод в определенном формате.
+
+**Контекст использования:** Добавляется когда задача имеет `output_json` или `output_pydantic` - требования к структуре выходных данных.
+
+**Промт:**
+```
+Ensure your final answer strictly adheres to the following OpenAPI schema: {output_format}
+
+Do not include the OpenAPI schema in the final output. Ensure the final output does not include any code block markers like ```json or ```python.
+```
+
+**Переменные:**
+- `{output_format}` - JSON схема OpenAPI для валидации выходных данных
+
+---
+
+### 2.7. conversation_history_instruction
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.conversation_history_instruction`
+
+**Назначение:** Инструкция для агента учитывать историю разговора с пользователем. Помогает агенту понять контекст предыдущих взаимодействий.
+
+**Контекст использования:** Добавляется к промту когда задача выполняется в контексте ongoing разговора с пользователем.
+
+**Промт:**
+```
+You are a member of a crew collaborating to achieve a common goal. Your task is a specific action that contributes to this larger objective. For additional context, please review the conversation history between you and the user that led to the initiation of this crew. Use any relevant information or feedback from the conversation to inform your task execution and ensure your response aligns with both the immediate task and the crew's overall goals.
+```
+
+---
