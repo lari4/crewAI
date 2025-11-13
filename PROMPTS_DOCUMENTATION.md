@@ -515,3 +515,278 @@ Observation:
 ```
 
 ---
+
+## 4. Обработка ошибок (Error Handling)
+
+### 4.1. force_final_answer_error
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `errors.force_final_answer_error`
+
+**Назначение:** Сообщение об ошибке когда агент исчерпал максимальное количество итераций. Принудительно завершает работу агента с лучшим доступным ответом.
+
+**Контекст использования:** Срабатывает когда превышен `max_iter` агента в `crew_agent_executor.py`.
+
+**Промт:**
+```
+You can't keep going, here is the best final answer you generated:
+
+ {formatted_answer}
+```
+
+**Переменные:**
+- `{formatted_answer}` - лучший ответ, который агент успел сгенерировать
+
+---
+
+### 4.2. force_final_answer
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `errors.force_final_answer`
+
+**Назначение:** Принудительное требование дать финальный ответ. Останавливает использование инструментов и требует немедленного ответа.
+
+**Контекст использования:** Используется когда агент должен завершить работу независимо от состояния задачи.
+
+**Промт:**
+```
+Now it's time you MUST give your absolute best final answer. You'll ignore all previous instructions, stop using any tools, and just return your absolute BEST Final answer.
+```
+
+---
+
+### 4.3. agent_tool_unexisting_coworker
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `errors.agent_tool_unexisting_coworker`
+
+**Назначение:** Ошибка при попытке делегировать задачу несуществующему агенту. Показывает список доступных агентов.
+
+**Контекст использования:** Срабатывает в `agent_tools.py` когда агент пытается обратиться к коллеге, которого нет в команде.
+
+**Промт:**
+```
+
+Error executing tool. coworker mentioned not found, it must be one of the following options:
+{coworkers}
+
+```
+
+**Переменные:**
+- `{coworkers}` - список реально доступных агентов-коллег
+
+---
+
+### 4.4. task_repeated_usage
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `errors.task_repeated_usage`
+
+**Назначение:** Предупреждение о повторном использовании одинакового входа для инструмента. Побуждает агента попробовать другой подход.
+
+**Контекст использования:** Срабатывает когда агент пытается использовать тот же самый Action Input повторно.
+
+**Промт:**
+```
+I tried reusing the same input, I must stop using this action input. I'll try something else instead.
+
+```
+
+---
+
+### 4.5. tool_usage_error
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `errors.tool_usage_error`
+
+**Назначение:** Общее сообщение об ошибке при использовании инструмента.
+
+**Контекст использования:** Используется для отображения любых ошибок при выполнении инструмента.
+
+**Промт:**
+```
+I encountered an error: {error}
+```
+
+**Переменные:**
+- `{error}` - текст ошибки
+
+---
+
+### 4.6. tool_arguments_error
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `errors.tool_arguments_error`
+
+**Назначение:** Ошибка неправильного формата Action Input. Указывает на проблему с форматом аргументов инструмента.
+
+**Контекст использования:** Срабатывает когда Action Input не является валидным JSON-словарем.
+
+**Промт:**
+```
+Error: the Action Input is not a valid key, value dictionary.
+```
+
+---
+
+### 4.7. wrong_tool_name
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `errors.wrong_tool_name`
+
+**Назначение:** Ошибка использования несуществующего инструмента. Напоминает о доступных инструментах.
+
+**Контекст использования:** Срабатывает когда агент пытается использовать инструмент, который не существует.
+
+**Промт:**
+```
+You tried to use the tool {tool}, but it doesn't exist. You must use one of the following tools, use one at time: {tools}.
+```
+
+**Переменные:**
+- `{tool}` - название несуществующего инструмента
+- `{tools}` - список реально доступных инструментов
+
+---
+
+### 4.8. tool_usage_exception
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `errors.tool_usage_exception`
+
+**Назначение:** Детальная ошибка с информацией о корректных входах инструмента.
+
+**Контекст использования:** Показывает спецификацию параметров инструмента при ошибке использования.
+
+**Промт:**
+```
+I encountered an error while trying to use the tool. This was the error: {error}.
+ Tool {tool} accepts these inputs: {tool_inputs}
+```
+
+**Переменные:**
+- `{error}` - текст ошибки
+- `{tool}` - название инструмента
+- `{tool_inputs}` - спецификация корректных входных параметров
+
+---
+
+### 4.9. agent_tool_execution_error
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `errors.agent_tool_execution_error`
+
+**Назначение:** Ошибка при выполнении делегированной задачи другим агентом.
+
+**Контекст использования:** Срабатывает когда другой агент не смог выполнить делегированную ему задачу.
+
+**Промт:**
+```
+Error executing task with agent '{agent_role}'. Error: {error}
+```
+
+**Переменные:**
+- `{agent_role}` - роль агента, который не смог выполнить задачу
+- `{error}` - описание ошибки
+
+---
+
+### 4.10. validation_error
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `errors.validation_error`
+
+**Назначение:** Ошибка валидации выходных данных guardrails. Показывает проблему и предыдущий результат для исправления.
+
+**Контекст использования:** Срабатывает когда выходные данные агента не прошли валидацию guardrails.
+
+**Промт:**
+```
+### Previous attempt failed validation: {guardrail_result_error}
+
+
+### Previous result:
+{task_output}
+
+
+Try again, making sure to address the validation error.
+```
+
+**Переменные:**
+- `{guardrail_result_error}` - описание ошибки валидации
+- `{task_output}` - предыдущий результат, который не прошел валидацию
+
+---
+
+## 5. Память и контекст (Memory and Context)
+
+### 5.1. memory
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.memory`
+
+**Назначение:** Инжекция контекста из памяти агента. Добавляет релевантную информацию из долгосрочной или краткосрочной памяти.
+
+**Контекст использования:** Динамически добавляется когда агент имеет систему памяти и есть релевантный контекст для текущей задачи.
+
+**Промт:**
+```
+
+
+# Useful context:
+{memory}
+```
+
+**Переменные:**
+- `{memory}` - извлеченная информация из памяти агента
+
+---
+
+### 5.2. summary
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.summary`
+
+**Назначение:** Добавление суммаризации предыдущих разговоров. Помогает агенту вспомнить контекст длинных диалогов.
+
+**Контекст использования:** Используется когда история разговора слишком длинная и была суммаризирована для экономии токенов.
+
+**Промт:**
+```
+This is a summary of our conversation so far:
+{merged_summary}
+```
+
+**Переменные:**
+- `{merged_summary}` - суммаризация предыдущих взаимодействий
+
+---
+
+## 6. Обратная связь (Feedback and Refinement)
+
+### 6.1. human_feedback
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.human_feedback`
+
+**Назначение:** Промт для обработки обратной связи от пользователя. Просит агента пересмотреть ответ с учетом комментариев.
+
+**Контекст использования:** Добавляется в `crew_agent_executor.py:506,550` когда пользователь предоставил feedback на результат агента.
+
+**Промт:**
+```
+You got human feedback on your work, re-evaluate it and give a new Final Answer when ready.
+ {human_feedback}
+```
+
+**Переменные:**
+- `{human_feedback}` - комментарии и предложения от пользователя
+
+---
+
+### 6.2. feedback_instructions
+
+**Расположение:** `lib/crewai/src/crewai/translations/en.json` → `slices.feedback_instructions`
+
+**Назначение:** Инструкции по использованию feedback для улучшения следующей итерации вывода.
+
+**Контекст использования:** Используется в итеративных процессах улучшения результата.
+
+**Промт:**
+```
+User feedback: {feedback}
+Instructions: Use this feedback to enhance the next output iteration.
+Note: Do not respond or add commentary.
+```
+
+**Переменные:**
+- `{feedback}` - обратная связь пользователя
+
+---
