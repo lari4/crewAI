@@ -780,3 +780,535 @@ RESULT: Task completed through 2 delegations
 - Агенты получают задачи через инструмент делегирования
 
 ---
+
+## 5. Пайплайн делегирования (Agent Delegation)
+
+**Код:** `lib/crewai/src/crewai/tools/agent_tools/delegate_work_tool.py`, `lib/crewai/src/crewai/tools/agent_tools/ask_question_tool.py`
+
+### Описание
+
+Агенты могут делегировать задачи другим агентам в команде (если `allow_delegation=True`). Это позволяет разделять сложные задачи между специалистами.
+
+### ASCII Схема
+
+```
+┌───────────────────────────────────────────────────────────┐
+│        AGENT DELEGATION PIPELINE (allow_delegation=True)  │
+└───────────────────────────────────────────────────────────┘
+
+Agent A (with allow_delegation=True) executing task
+        │
+        ├──> Receives delegation tools:
+        │      • Delegate work to coworker
+        │      • Ask question to coworker
+        │
+        ├──> During execution loop, decides to delegate
+        │
+        ├──> Uses "Delegate work to coworker" tool
+        │         │
+        │         └──> DelegateWorkTool._run()
+        │                │
+        │                ├──> Parse input:
+        │                │      {
+        │                │        "task": "Research AI trends",
+        │                │        "context": "Full context...",
+        │                │        "coworker": "Research Analyst"
+        │                │      }
+        │                │
+        │                ├──> Find coworker agent by role
+        │                │
+        │                ├──> Create delegated task:
+        │                │      Task(
+        │                │        description=input["task"],
+        │                │        agent=coworker_agent
+        │                │      )
+        │                │
+        │                ├──> Execute delegated task:
+        │                │      └──> coworker_agent.execute_task()
+        │                │             (full execution loop)
+        │                │
+        │                └──> Return coworker's result
+        │
+        └──> Agent A receives result and continues
+```
+
+### Используемые промты
+
+1. **delegate_work** - описание инструмента делегирования
+2. **ask_question** - описание инструмента для вопросов
+3. **agent_tool_unexisting_coworker** - ошибка несуществующего коллеги
+4. **manager_request** - формат ответа на делегированную задачу
+
+---
+
+## 6. Пайплайн с базой знаний (Knowledge Retrieval)
+
+**Код:** `lib/crewai/src/crewai/agent/core.py:386-450`
+
+### Описание
+
+Когда у агента или команды есть база знаний, перед выполнением задачи система оптимизирует поисковый запрос и извлекает релевантные документы из векторной базы данных.
+
+### ASCII Схема
+
+```
+┌───────────────────────────────────────────────────────────┐
+│         KNOWLEDGE RETRIEVAL PIPELINE                      │
+└───────────────────────────────────────────────────────────┘
+
+Agent.execute_task()
+        │
+        ├──> Check if knowledge available
+        │
+        ├──> YES → Knowledge retrieval process
+        │         │
+        │         ├──> [1] Emit KnowledgeRetrievalStartedEvent
+        │         │
+        │         ├──> [2] OPTIMIZE SEARCH QUERY
+        │         │         │
+        │         │         ├──> System Prompt:
+        │         │         │      ┌────────────────────────────────┐
+        │         │         │      │ knowledge_search_query_        │
+        │         │         │      │ system_prompt:                 │
+        │         │         │      │                                │
+        │         │         │      │ "Your goal is to rewrite the   │
+        │         │         │      │  user query so that it is      │
+        │         │         │      │  optimized for retrieval from  │
+        │         │         │      │  a vector database..."         │
+        │         │         │      └────────────────────────────────┘
+        │         │         │
+        │         │         ├──> User Prompt:
+        │         │         │      ┌────────────────────────────────┐
+        │         │         │      │ knowledge_search_query:        │
+        │         │         │      │                                │
+        │         │         │      │ "The original query is:        │
+        │         │         │      │  {task_prompt}."               │
+        │         │         │      └────────────────────────────────┘
+        │         │         │
+        │         │         └──> LLM optimizes query for vector search
+        │         │                Example:
+        │         │                  Original: "Analyze market trends"
+        │         │                  Optimized: "market trends analysis
+        │         │                             stock performance Q4 2024"
+        │         │
+        │         ├──> [3] QUERY AGENT KNOWLEDGE
+        │         │         │
+        │         │         └──> knowledge.query([optimized_query])
+        │         │                │
+        │         │                └──> Returns: List of relevant documents
+        │         │
+        │         ├──> [4] QUERY CREW KNOWLEDGE (if available)
+        │         │         │
+        │         │         └──> crew.query_knowledge([optimized_query])
+        │         │                │
+        │         │                └──> Returns: List of relevant documents
+        │         │
+        │         ├──> [5] APPEND TO TASK PROMPT
+        │         │         │
+        │         │         └──> task_prompt += "\n\nKnowledge:\n" +
+        │         │                              extracted_snippets
+        │         │
+        │         ├──> [6] Emit KnowledgeRetrievalCompletedEvent
+        │         │
+        │         └──> Continue with enhanced task_prompt
+        │
+        └──> Execute task with knowledge context
+```
+
+### Используемые промты
+
+1. **knowledge_search_query** - обертка запроса
+2. **knowledge_search_query_system_prompt** - оптимизация для векторного поиска
+
+---
+
+## 7. Пайплайн с памятью (Memory Integration)
+
+**Код:** `lib/crewai/src/crewai/agent/core.py:346-381`
+
+### Описание
+
+Система памяти сохраняет информацию из предыдущих взаимодействий и извлекает релевантный контекст для текущей задачи.
+
+### ASCII Схема
+
+```
+┌───────────────────────────────────────────────────────────┐
+│            MEMORY INTEGRATION PIPELINE                    │
+└───────────────────────────────────────────────────────────┘
+
+Agent.execute_task()
+        │
+        ├──> Check if crew has memory
+        │
+        ├──> YES → Memory retrieval process
+        │         │
+        │         ├──> [1] Emit MemoryRetrievalStartedEvent
+        │         │
+        │         ├──> [2] BUILD CONTEXTUAL MEMORY
+        │         │         │
+        │         │         ├──> Query Short-term Memory:
+        │         │         │      Recent interactions, last N messages
+        │         │         │
+        │         │         ├──> Query Long-term Memory:
+        │         │         │      Important facts stored permanently
+        │         │         │
+        │         │         ├──> Query Entity Memory:
+        │         │         │      Relationships and entity information
+        │         │         │
+        │         │         ├──> Query External Memory:
+        │         │         │      User-provided memory context
+        │         │         │
+        │         │         └──> Combine all memories
+        │         │
+        │         ├──> [3] APPEND TO TASK PROMPT
+        │         │         │
+        │         │         └──> Use "memory" slice:
+        │         │                ┌────────────────────────────────┐
+        │         │                │ "\n\n# Useful context: \n       │
+        │         │                │  {memory}"                     │
+        │         │                └────────────────────────────────┘
+        │         │
+        │         ├──> [4] Emit MemoryRetrievalCompletedEvent
+        │         │
+        │         └──> Continue with enhanced task_prompt
+        │
+        └──> After execution:
+               └──> Save new information to memory
+```
+
+### Используемые промты
+
+1. **memory** - формат добавления памяти к промту
+2. **summary** - суммаризация длинных разговоров
+
+---
+
+## 8. Пайплайн обратной связи (Human Feedback Loop)
+
+**Код:** `lib/crewai/src/crewai/agents/crew_agent_executor.py:467-537`
+
+### Описание
+
+Когда включен режим human input, пользователь может давать обратную связь на результаты агента, после чего агент улучшает свой ответ.
+
+### ASCII Схема
+
+```
+┌───────────────────────────────────────────────────────────┐
+│         HUMAN FEEDBACK LOOP (task.human_input=True)       │
+└───────────────────────────────────────────────────────────┘
+
+Task execution completes → AgentFinish
+        │
+        ├──> Check if human_input=True or ask_for_human_input=True
+        │
+        ├──> YES → _handle_human_feedback()
+        │         │
+        │         ├──> [1] SHOW OUTPUT TO USER
+        │         │         │
+        │         │         └──> "Here is the agent's output:
+        │         │                [agent's answer]
+        │         │
+        │         │                Please provide feedback
+        │         │                (or press Enter to accept):"
+        │         │
+        │         ├──> [2] GET USER FEEDBACK
+        │         │         │
+        │         │         ├──> If feedback is empty:
+        │         │         │      └──> User satisfied → Return answer
+        │         │         │
+        │         │         └──> If feedback provided:
+        │         │                └──> Continue to refinement
+        │         │
+        │         ├──> [3] REFINE WITH FEEDBACK
+        │         │         │
+        │         │         ╔══════════════════════════╗
+        │         │         ║  FEEDBACK REFINEMENT LOOP ║
+        │         │         ╚══════════════════════════╝
+        │         │                │
+        │         │                ├──> Append feedback to messages:
+        │         │                │      ┌──────────────────────────┐
+        │         │                │      │ feedback_instructions:   │
+        │         │                │      │                          │
+        │         │                │      │ "User feedback:          │
+        │         │                │      │  {feedback}              │
+        │         │                │      │  Instructions: Use this  │
+        │         │                │      │  feedback to enhance the │
+        │         │                │      │  next output iteration.  │
+        │         │                │      │  Note: Do not respond or │
+        │         │                │      │  add commentary."        │
+        │         │                │      └──────────────────────────┘
+        │         │                │
+        │         │                ├──> Call _invoke_loop() again
+        │         │                │      (agent refines answer)
+        │         │                │
+        │         │                ├──> Get improved answer
+        │         │                │
+        │         │                ├──> Show to user again
+        │         │                │
+        │         │                ├──> Ask for more feedback
+        │         │                │
+        │         │                └──> If satisfied: Exit loop
+        │         │                     Else: Continue refinement
+        │         │
+        │         └──> Return final refined answer
+        │
+        └──> Continue with task completion
+
+
+EXAMPLE FLOW:
+
+Initial Answer:
+  "The market trends show growth in tech sector."
+
+User Feedback:
+  "Can you provide specific numbers and timeframes?"
+
+Refined Answer (Iteration 1):
+  "Tech sector grew 15% in Q4 2024, with cloud computing
+   up 22% and AI/ML up 31%."
+
+User Feedback:
+  "" (empty - satisfied)
+
+  → Final answer accepted
+```
+
+### Используемые промты
+
+1. **feedback_instructions** - инструкции по использованию feedback
+2. **human_feedback** - промт для повторной оценки с учетом feedback
+
+---
+
+## 9. Sequential vs Parallel Execution
+
+**Код:** `lib/crewai/src/crewai/crew.py:820-942`, `lib/crewai/src/crewai/task.py:474-487`
+
+### Описание
+
+Задачи могут выполняться последовательно (ожидая завершения предыдущей) или параллельно (одновременно).
+
+### ASCII Схема
+
+```
+┌───────────────────────────────────────────────────────────┐
+│            SEQUENTIAL vs PARALLEL EXECUTION               │
+└───────────────────────────────────────────────────────────┘
+
+═══════════════════════════════════════════════════════════
+SEQUENTIAL EXECUTION (task.async_execution=False)
+═══════════════════════════════════════════════════════════
+
+Task 1 (sync) ──────> [Execute] ──────> Complete
+                                              │
+                                              ├──> Output saved
+                                              │
+Task 2 (sync) ─────────────────────────> [Execute] ──> Complete
+                                                            │
+                                                            ├──> Uses Task 1 output as context
+                                                            │
+Task 3 (sync) ──────────────────────────────────────> [Execute] ──> Complete
+                                                                        │
+                                                                        └──> Uses Task 1 & 2 outputs
+
+Timeline:  |──Task1──|──Task2──|──Task3──|
+
+Benefits:
+  ✓ Tasks can use previous outputs as context
+  ✓ Predictable execution order
+  ✓ Clear dependencies
+
+═══════════════════════════════════════════════════════════
+PARALLEL EXECUTION (task.async_execution=True)
+═══════════════════════════════════════════════════════════
+
+Task 1 (sync)  ──────> [Execute] ──────> Complete
+                                              │
+                                              └──> Output saved
+Task 2 (async) ──────> [Execute in thread] ──┐
+                                              ├──> All async tasks
+Task 3 (async) ──────> [Execute in thread] ──┤     complete
+                                              │
+Task 4 (async) ──────> [Execute in thread] ──┘
+                                              │
+Task 5 (sync)  ───────────────────────────> [Execute] ──> Complete
+                                                              │
+                                                              └──> Uses Task 1 output
+                                                                   (NOT Task 2-4 outputs)
+
+Timeline:  |──Task1──|
+                      |──Task2──|
+                      |──Task3──|  All parallel
+                      |──Task4──|
+                                |──Task5──|
+
+Benefits:
+  ✓ Faster execution (multiple tasks at once)
+  ✓ Independent tasks don't block each other
+
+Limitations:
+  ✗ Async tasks cannot use each other's output
+  ✗ Async tasks only get context from last sync task
+```
+
+### Ключевые моменты
+
+- **Sync tasks** ждут завершения всех предыдущих задач
+- **Async tasks** выполняются параллельно в отдельных потоках
+- **Context для async** - только от последней sync задачи
+- **Использование:** async для независимых задач (research, data gathering)
+
+---
+
+## 10. Conditional Tasks Pipeline
+
+**Код:** `lib/crewai/src/crewai/crew.py:944-968`, `lib/crewai/src/crewai/task.py:245-266`
+
+### Описание
+
+Условные задачи выполняются только если условие (функция) возвращает True на основе результата предыдущей задачи.
+
+### ASCII Схема
+
+```
+┌───────────────────────────────────────────────────────────┐
+│              CONDITIONAL TASK PIPELINE                    │
+└───────────────────────────────────────────────────────────┘
+
+Task 1 (normal) ──────> [Execute] ──────> Output: "SUCCESS"
+                                                      │
+                                                      │
+ConditionalTask 2 ────────────────────────────────────┘
+    condition: lambda output: "SUCCESS" in output.raw
+        │
+        ├──> Evaluate condition(previous_output)
+        │      │
+        │      ├──> Returns True
+        │      │      └──> EXECUTE TASK
+        │      │
+        │      └──> Returns False
+        │             └──> SKIP TASK
+        │                   │
+        │                   └──> Use skipped_task_output as result
+
+
+EXAMPLE WITH BRANCHING:
+
+Task 1: Check data quality
+   ↓
+   Output: "Data quality: POOR"
+   ↓
+   ├──> ConditionalTask 2:
+   │      condition: lambda o: "POOR" in o.raw
+   │      task: "Clean and fix data"
+   │      ✓ EXECUTES (condition True)
+   │
+   └──> ConditionalTask 3:
+          condition: lambda o: "GOOD" in o.raw
+          task: "Proceed with analysis"
+          ✗ SKIPS (condition False)
+          Uses skipped_task_output
+
+
+FLOW DIAGRAM:
+
+┌──────────────┐
+│   Task 1     │
+│  (Quality    │
+│   Check)     │
+└──────┬───────┘
+       │
+       ├─────── Output ───────┐
+       │                      │
+       ├────> "POOR" ─────────┼────> ConditionalTask 2
+       │                      │       (Clean Data)
+       │                      │       → EXECUTES
+       │                      │
+       └────> "GOOD" ─────────┼────> ConditionalTask 3
+                              │       (Analyze Data)
+                              │       → SKIPS
+                              │
+                              └────> ConditionalTask 4
+                                      (Send Report)
+                                      → Check condition...
+```
+
+### Используемые компоненты
+
+- **ConditionalTask** класс (наследуется от Task)
+- **condition** - функция принимает TaskOutput, возвращает bool
+- **skipped_task_output** - результат если задача пропущена
+
+### Ключевые моменты
+
+- Условие проверяется ПОСЛЕ выполнения предыдущей задачи
+- Можно создавать ветвления в workflow
+- Пропущенные задачи возвращают predefined output
+- Полезно для error handling и alternative flows
+
+---
+
+## Сводная таблица пайплайнов
+
+| Пайплайн | Когда активируется | Основные промты | Ключевая особенность |
+|----------|-------------------|-----------------|---------------------|
+| **Standard Task** | Всегда | role_playing, tools, task | Базовый ReAct цикл |
+| **Reasoning** | `agent.reasoning=True` | initial_plan, refine_plan, create_plan_prompt | Итеративное планирование на уровне агента |
+| **Planning** | `crew.planning=True` | Planning Agent prompts | Координированное планирование для всей команды |
+| **Hierarchical** | `process=Process.hierarchical` | hierarchical_manager_agent, delegate_work | Менеджер делегирует задачи |
+| **Delegation** | `allow_delegation=True` | delegate_work, ask_question | Агенты делегируют друг другу |
+| **Knowledge** | Есть knowledge sources | knowledge_search_query, knowledge_search_query_system_prompt | Векторный поиск документов |
+| **Memory** | `crew.memory=True` | memory, summary | Извлечение из памяти |
+| **Human Feedback** | `task.human_input=True` | feedback_instructions, human_feedback | Итеративное улучшение с пользователем |
+| **Parallel** | `task.async_execution=True` | Те же что и Standard | Параллельное выполнение |
+| **Conditional** | Тип ConditionalTask | Те же что и Standard | Условное выполнение на основе результата |
+
+---
+
+## Комбинированный пайплайн (все вместе)
+
+Когда включены все возможности, пайплайн выглядит так:
+
+```
+1. Crew Planning (если planning=True)
+     ↓ Создаются планы для всех задач
+
+2. Task execution начинается
+     ↓
+
+3. Agent Reasoning (если reasoning=True)
+     ↓ Агент создает план для конкретной задачи
+
+4. Knowledge Retrieval
+     ↓ Извлекаются релевантные документы
+
+5. Memory Retrieval
+     ↓ Извлекается контекст из памяти
+
+6. Enhanced Task Prompt сформирован
+     ↓ (plan + knowledge + memory + context)
+
+7. Agent Execution Loop (ReAct)
+     ↓ Может использовать delegation
+     ↓ Может использовать tools
+     ↓ Итерации до Final Answer
+
+8. Human Feedback (если human_input=True)
+     ↓ Пользователь дает обратную связь
+     ↓ Агент улучшает ответ
+
+9. Task Complete
+     ↓ Сохранение в память
+     ↓ Output передается следующей задаче
+
+10. Conditional Check (если ConditionalTask)
+     ↓ Проверка условия
+     ↓ Выполнение или пропуск
+```
+
+---
+
+Это завершает документацию всех основных пайплайнов CrewAI!
+
